@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AURA AI | Virtual Fashion Try-On</title>
+  <meta name="description" content="Experience real-time interactive 3D virtual fashion try-on powered by MediaPipe Pose tracking and Three.js rendering.">
+  <meta name="keywords" content="augmented reality, fashion try-on, 3d hoodie, mediapipe, three.js, virtual clothes">
+  
+  <!-- Preconnect to fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous">
+  
+  <!-- Global CSS stylesheet -->
+  <link rel="stylesheet" href="/index.css">
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="loading-overlay">
+    <div class="loader-content">
+      <div class="loader-logo">AURA<span>AI</span></div>
+      <div class="loader-spinner-container">
+        <div class="loader-spinner"></div>
+      </div>
+      <div class="loader-status" id="loader-status">Initializing system cameras...</div>
+      <div class="loader-progress-bar">
+        <div class="loader-progress-fill" id="loader-progress"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app" class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <i class="fa-solid fa-shirt glow-icon"></i>
+        <span>AURA <strong>TRY-ON</strong></span>
+      </div>
+      <div id="header-badges" class="header-badges">
+        <div class="badge status-badge" id="tracking-status">
+          <span class="status-indicator inactive"></span>
+          <span class="status-text">OFFLINE</span>
+        </div>
+        <div class="badge fps-badge">
+          <i class="fa-solid fa-gauge-high"></i>
+          <span id="fps-counter">00</span> FPS
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Try-On Viewport Section -->
+      <section class="viewport-section" aria-label="Virtual Fitting Room">
+        <div class="viewport-card">
+          <!-- Viewport Container -->
+          <div id="viewport-container" class="viewport-container">
+            <!-- Floating Glassmorphic Toolbar (Top Center) -->
+            <div id="vto-toolbar" class="vto-toolbar">
+              <!-- Left Section: Mode Status -->
+              <div class="toolbar-section left">
+                <span class="status-indicator-dot orange" id="status-dot"></span>
+                <span class="status-mode-text" id="status-mode-text">PREVIEW MODE</span>
+              </div>
+              
+              <!-- Center Section: Editor Actions -->
+              <div class="toolbar-section center" id="toolbar-editor-actions">
+                <button id="btn-toggle-grid" class="toolbar-btn active" title="Toggle Grid & Axes">
+                  <i class="fa-solid fa-border-all"></i>
+                </button>
+                <button id="btn-toggle-body-mesh" class="toolbar-btn active" title="Toggle Body Mesh Reference">
+                  <i class="fa-solid fa-user-ninja"></i>
+                </button>
+                <button id="btn-reset-view" class="toolbar-btn" title="Reset Camera View">
+                  <i class="fa-solid fa-arrows-to-eye"></i>
+                </button>
+                
+                <div class="toolbar-separator"></div>
+                
+                <!-- Custom GLB Upload controls -->
+                <input type="file" id="upload-glb" accept=".glb" style="display: none;">
+                
+                <!-- Loading Spinner (initially hidden) -->
+                <div id="toolbar-loading" class="toolbar-loading" style="display: none; padding: 0 10px;">
+                  <i class="fa-solid fa-circle-notch fa-spin" style="color: var(--secondary); font-size: 0.9rem;"></i>
+                </div>
+                
+                <!-- Upload button -->
+                <button id="btn-upload-glb" class="vto-action-btn upload-btn" title="Upload Garment GLB" style="padding: 0.4rem 1rem; font-size: 0.75rem;">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> <span>Upload GLB</span>
+                </button>
+                
+                <!-- Active Model info (initially hidden) -->
+                <div id="active-model-info" class="active-model-info" style="display: none; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.04); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.06);">
+                  <span id="active-model-name" style="font-family: var(--font-primary); font-size: 0.72rem; color: #fff; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">garment.glb</span>
+                  <button id="btn-clear-model" class="clear-model-btn" title="Clear Model" style="background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 0.8rem; display: flex; align-items: center;">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </div>
+                
+                <div class="toolbar-separator" id="gizmo-separator" style="display: none;"></div>
+                
+                <button id="btn-gizmo-translate" class="toolbar-btn active" title="Move (Gizmo)" style="display: none;">
+                  <i class="fa-solid fa-arrows-up-down-left-right"></i>
+                </button>
+                <button id="btn-gizmo-rotate" class="toolbar-btn" title="Rotate (Gizmo)" style="display: none;">
+                  <i class="fa-solid fa-rotate"></i>
+                </button>
+                <button id="btn-gizmo-scale" class="toolbar-btn" title="Scale (Gizmo)" style="display: none;">
+                  <i class="fa-solid fa-expand"></i>
+                </button>
+                <button id="btn-gizmo-none" class="toolbar-btn" title="View Mode (No Gizmo)" style="display: none;">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+                
+                <!-- Reset Transform button -->
+                <button id="btn-reset-transform" class="toolbar-btn" title="Reset Transform" style="display: none; color: var(--danger);">
+                  <i class="fa-solid fa-arrow-rotate-left"></i>
+                </button>
+              </div>
+              
+              <!-- Right Section: Start/Stop VTO Action -->
+              <div class="toolbar-section right">
+                <button id="btn-toggle-vto" class="vto-action-btn" title="Toggle Live Try-On Mode">
+                  <i class="fa-solid fa-video"></i> <span>Start VTO</span>
+                </button>
+              </div>
+            </div>
+            
+            <!-- Camera Feed (hidden logic, but renders under ThreeJS) -->
+            <video id="webcam" autoplay playsinline muted></video>
+            
+            <!-- ThreeJS WebGL Canvas -->
+            <canvas id="three-canvas"></canvas>
+            
+            <!-- Calibration Silhouette Overlay -->
+            <div id="calibration-overlay" class="calibration-overlay">
+              <svg viewBox="0 0 100 100" class="silhouette-svg">
+                <path d="M 50 15 
+                         C 43 15, 43 28, 50 28 
+                         C 57 28, 57 15, 50 15 Z 
+                         M 50 28 
+                         C 44 28, 38 31, 35 37 
+                         L 30 52 
+                         C 29 55, 32 58, 35 55 
+                         L 38 44 
+                         L 38 75 
+                         C 38 78, 42 78, 42 75 
+                         L 42 58 
+                         L 50 58 
+                         L 58 58 
+                         L 58 75 
+                         C 58 78, 62 78, 62 75 
+                         L 62 44 
+                         L 65 55 
+                         C 68 58, 71 55, 70 52 
+                         L 65 37 
+                         C 62 31, 56 28, 50 28 Z" 
+                      fill="none" 
+                      stroke="rgba(0, 242, 254, 0.4)" 
+                      stroke-width="1.2" 
+                      stroke-dasharray="3 3"
+                      class="body-outline" />
+              </svg>
+              <div class="calibration-instructions">
+                <div class="calib-title">Calibration Mode</div>
+                <div class="calib-subtitle">Step back until your torso aligns with the silhouette</div>
+              </div>
+            </div>
+            
+            <!-- 2D Canvas for MediaPipe skeletal debug overlay -->
+            <canvas id="skeleton-debug-canvas"></canvas>
+            
+            <!-- Floating Branding Description (Bottom Left) -->
+            <div class="vto-branding-container">
+              <h2 class="branding-title">Body VTO Engine</h2>
+              <span class="branding-subtitle">Standalone Body-Tracking Virtual Try-On</span>
+            </div>
+
+            <!-- Floating Gallery Container (Bottom Right) -->
+            <div class="floating-gallery-container" id="floating-gallery">
+              <div class="gallery-shelf" id="gallery-shelf"></div>
+            </div>
+
+            <!-- Prompt/Tooltip Display -->
+            <div class="fit-prompt" id="fit-prompt">
+              <i class="fa-solid fa-circle-info"></i>
+              <span id="prompt-text">Position yourself in front of the camera to start tracking</span>
+            </div>
+          </div>
+          
+          <!-- Viewport Bottom HUD Actions -->
+          <div id="viewport-hud" class="viewport-hud">
+            <div class="hud-group" style="display: flex; align-items: center; gap: 0.5rem;">
+              <div class="select-wrapper camera-select-hud" style="position: relative; width: 140px;">
+                <select id="camera-select" style="width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: var(--border-radius-md); padding: 0.55rem 1.8rem 0.55rem 0.65rem; color: #fff; font-family: var(--font-secondary); font-size: 0.72rem; outline: none; cursor: pointer; -webkit-appearance: none;">
+                  <option value="">Loading camera...</option>
+                </select>
+                <i class="fa-solid fa-chevron-down" style="position: absolute; right: 0.65rem; top: 50%; transform: translateY(-50%); font-size: 0.65rem; color: var(--text-muted); pointer-events: none;"></i>
+              </div>
+              <button id="btn-mirror" class="hud-btn" title="Mirror Camera">
+                <i class="fa-solid fa-arrows-left-right"></i>
+                <span>Mirror</span>
+              </button>
+            </div>
+            
+            <button id="btn-shutter" class="shutter-btn" title="Capture Snapshot">
+              <div class="shutter-inner">
+                <i class="fa-solid fa-camera"></i>
+              </div>
+            </button>
+            
+            <button id="btn-debug" class="hud-btn" title="Toggle Skeleton Debug">
+              <i class="fa-solid fa-project-diagram"></i>
+              <span>Skeleton</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Lightbox Modal for Gallery Images -->
+  <div id="lightbox" class="lightbox-overlay" aria-hidden="true" role="dialog">
+    <button class="lightbox-close" id="btn-lightbox-close" aria-label="Close Lightbox">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div class="lightbox-card">
+      <img id="lightbox-img" src="" alt="Snapshot Preview">
+      <div class="lightbox-actions">
+        <a id="btn-download" href="#" download="aura-tryon-snapshot.png" class="action-btn primary-btn">
+          <i class="fa-solid fa-download"></i> Download Photo
+        </a>
+        <button id="btn-delete-snap" class="action-btn danger-btn">
+          <i class="fa-solid fa-trash-can"></i> Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ES Module script mapping using Vite -->
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
